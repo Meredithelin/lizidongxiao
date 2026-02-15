@@ -1,0 +1,1279 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>粒子星球 - 星际穿越版</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background-color: #000;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        user-select: none;
+      }
+
+      #canvas-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+      }
+
+      #input-video {
+        display: none;
+      }
+
+      #ui-layer {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        z-index: 10;
+        color: rgba(255, 255, 255, 0.9);
+        pointer-events: none;
+        text-shadow: 0 0 10px rgba(0, 100, 255, 0.8);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 2rem;
+        text-transform: uppercase;
+        letter-spacing: 4px;
+        background: linear-gradient(90deg, #ffaa00, #0088ff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        transition: background 1s;
+      }
+
+      .instruction {
+        margin-top: 15px;
+        font-size: 0.9rem;
+        background: rgba(0, 10, 30, 0.6);
+        padding: 15px;
+        border-radius: 8px;
+        border-left: 3px solid #0088ff;
+        backdrop-filter: blur(5px);
+        line-height: 1.6;
+      }
+
+      .status {
+        margin-top: 10px;
+        font-weight: bold;
+        font-size: 1.1rem;
+        color: #00ffcc;
+        transition: color 0.3s;
+      }
+
+      #loading {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: white;
+        font-size: 24px;
+        z-index: 20;
+        text-align: center;
+        transition: opacity 0.5s;
+      }
+
+      #start-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        z-index: 100;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        color: white;
+        cursor: pointer;
+      }
+
+      #webcam-preview {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        width: 200px;
+        height: 150px;
+        z-index: 10;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 8px;
+        opacity: 0.8;
+        transform: scaleX(-1);
+        background: rgba(0, 0, 0, 0.5);
+      }
+
+      .key-point {
+        color: #ffaa00;
+        font-weight: bold;
+      }
+
+      /* 动态主题样式 */
+      .theme-fire .key-point {
+        color: #ff4400;
+      }
+      .theme-ice .key-point {
+        color: #00ffff;
+      }
+      .theme-matrix .key-point {
+        color: #00ff00;
+      }
+      .theme-void .key-point {
+        color: #cc00ff;
+      }
+    </style>
+
+    <!-- MediaPipe -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- Three.js -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="start-overlay">
+      <h1>点击启动核心引擎 v2.0</h1>
+      <p>启用音频与高级手势控制</p>
+    </div>
+
+    <div id="loading">
+      正在初始化神经连接...<br /><span style="font-size: 14px; opacity: 0.7"
+        >请授予摄像头权限</span
+      >
+    </div>
+
+    <div id="ui-layer">
+      <h1 id="main-title">INTERSTELLAR PARTICLE</h1>
+      <div class="instruction">
+        <div style="margin-bottom: 5px">🌌 <b>单手操作:</b></div>
+        • <span class="key-point">✌️ 胜利手势</span>: 切换主题<br />
+        • <span class="key-point">🤟 ILY手势</span>: 情人节爱心<br />
+        • <span class="key-point">👍 点赞手势</span>: 马年限定<br />
+        • <span class="key-point">👌 OK手势</span>: 墨尔本风情<br />
+        • <span class="key-point">☝️ 食指</span>: 引力场 /
+        <span class="key-point">✊✋</span>: 飞行<br />
+        <div style="margin-top: 10px; margin-bottom: 5px">
+          👐 <b>双手操作:</b>
+        </div>
+        • <span class="key-point">↔️ 双手距离</span>: 能量爆发<br />
+        • <span class="key-point">🙏 双手合十</span>: 时空震荡<br />
+      </div>
+      <div id="gesture-status" class="status">等待指令...</div>
+    </div>
+
+    <video id="input-video"></video>
+    <canvas id="webcam-preview"></canvas>
+    <div id="canvas-container"></div>
+
+    <script type="module">
+      import * as THREE from "three";
+      import {EffectComposer} from "three/addons/postprocessing/EffectComposer.js";
+      import {RenderPass} from "three/addons/postprocessing/RenderPass.js";
+      import {UnrealBloomPass} from "three/addons/postprocessing/UnrealBloomPass.js";
+
+      // ==========================================
+      // 1. 音频系统 (Audio System)
+      // ==========================================
+      class SoundManager {
+        constructor() {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0.5;
+          this.masterGain.connect(this.ctx.destination);
+
+          this.oscillators = [];
+          this.gravityOsc = null;
+          this.isInit = false;
+        }
+
+        async init() {
+          if (this.ctx.state === "suspended") {
+            await this.ctx.resume();
+          }
+          this.isInit = true;
+          this.startDrone();
+        }
+
+        startDrone() {
+          const createOsc = (freq, type, vol) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.value = freq;
+            gain.gain.value = vol;
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start();
+            this.oscillators.push({osc, gain, baseFreq: freq});
+          };
+          // 基础嗡鸣
+          createOsc(55, "sine", 0.3); // A1
+          createOsc(110, "sine", 0.1); // A2
+          createOsc(55.5, "triangle", 0.05);
+        }
+
+        updateDrone(intensity) {
+          if (!this.isInit) return;
+          this.oscillators.forEach((item) => {
+            item.osc.frequency.rampToValueAtTime(
+              item.baseFreq * (1 + intensity * 0.5),
+              this.ctx.currentTime + 0.1,
+            );
+          });
+        }
+
+        // 引力场持续音效
+        setGravitySound(active) {
+          if (!this.isInit) return;
+          if (active && !this.gravityOsc) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.value = 40; // 低频震动
+            gain.gain.value = 0;
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start();
+
+            gain.gain.linearRampToValueAtTime(0.2, this.ctx.currentTime + 0.5);
+            this.gravityOsc = {osc, gain};
+          } else if (!active && this.gravityOsc) {
+            this.gravityOsc.gain.gain.linearRampToValueAtTime(
+              0,
+              this.ctx.currentTime + 0.5,
+            );
+            this.gravityOsc.osc.stop(this.ctx.currentTime + 0.5);
+            this.gravityOsc = null;
+          }
+        }
+
+        playEffect(type) {
+          if (!this.isInit) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          const now = this.ctx.currentTime;
+
+          if (type === "switch") {
+            // 切换主题: 清脆的扫频
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(400, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.3);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          } else if (type === "clap") {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(100, now);
+            osc.frequency.exponentialRampToValueAtTime(10, now + 1.0);
+            gain.gain.setValueAtTime(0.5, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 1.0);
+            osc.start(now);
+            osc.stop(now + 1.0);
+          }
+        }
+      }
+
+      const soundManager = new SoundManager();
+
+      // ==========================================
+      // 2. 全局配置与主题
+      // ==========================================
+      const THEMES = [
+        {
+          name: "星际穿越 (Fire)",
+          colors: {core: 0xffaa00, mid: 0xff4400, outer: 0x0088ff},
+          class: "theme-fire",
+        },
+        {
+          name: "极寒深渊 (Ice)",
+          colors: {core: 0xffffff, mid: 0x00ffff, outer: 0x0000ff},
+          class: "theme-ice",
+        },
+        {
+          name: "赛博矩阵 (Matrix)",
+          colors: {core: 0xccffcc, mid: 0x00ff00, outer: 0x003300},
+          class: "theme-matrix",
+        },
+        {
+          name: "虚空紫罗兰 (Void)",
+          colors: {core: 0xffccff, mid: 0xff00ff, outer: 0x440088},
+          class: "theme-void",
+        },
+        {
+          name: "情人节限定 (Love)",
+          colors: {core: 0xffcccc, mid: 0xff0066, outer: 0xff0000},
+          class: "theme-fire", // Reuse fire style for text color
+        },
+        {
+          name: "墨尔本咖啡 (Melb)",
+          colors: {core: 0xffddaa, mid: 0xcc8844, outer: 0x442200},
+          class: "theme-fire",
+        },
+        {
+          name: "金马贺岁 (CNY)",
+          colors: {core: 0xffff00, mid: 0xff4400, outer: 0xcc0000},
+          class: "theme-fire",
+        },
+      ];
+
+      const CONFIG = {
+        particleCount: 10000, // 降低粒子数优化性能
+        starCount: 1500, // 略微减少背景星
+        minDistance: 100,
+        defaultDistance: 350,
+        themeIndex: 0,
+        currentShape: "SPHERE", // SPHERE, HEART, HORSE, MELB
+      };
+
+      // Shape Data Cache
+      const SHAPES = {
+        SPHERE: [],
+        HEART: [],
+        HORSE: [],
+        MELB: [],
+      };
+
+      let scene, camera, renderer, composer;
+      let planetSystem, ringSystem1, ringSystem2, starSystem;
+      let time = 0;
+
+      // 状态管理
+      const state = {
+        radius: CONFIG.defaultDistance,
+        theta: Math.PI / 2,
+        phi: 0,
+        targetRadius: CONFIG.defaultDistance,
+
+        // 手势状态
+        handRotation: 0,
+        handDistance: 0,
+
+        // 新增状态
+        isGravityActive: false,
+        gravityPoint: new THREE.Vector3(), // 3D 引力点
+        gravityStrength: 0, // 0~1
+
+        // 优化手势状态
+        lastHandCount: 0,
+        smoothHandDistance: 0, // 平滑后的双手距离
+
+        lastThemeSwitchTime: 0, // 防止连续切换
+        currentThemeColors: {...THEMES[0].colors}, // 当前颜色(用于平滑过渡)
+      };
+
+      const statusEl = document.getElementById("gesture-status");
+      const titleEl = document.getElementById("main-title");
+
+      // ==========================================
+      // 3. Three.js 场景
+      // ==========================================
+      function initThree() {
+        const container = document.getElementById("canvas-container");
+
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.0008);
+
+        camera = new THREE.PerspectiveCamera(
+          60,
+          window.innerWidth / window.innerHeight,
+          1,
+          5000,
+        );
+        camera.position.set(0, 0, CONFIG.defaultDistance);
+
+        renderer = new THREE.WebGLRenderer({
+          antialias: false,
+          powerPreference: "high-performance",
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // 限制像素比
+        container.appendChild(renderer.domElement);
+
+        const renderScene = new RenderPass(scene, camera);
+        // 降低 Bloom 分辨率 (0.5)
+        const bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5),
+          1.5,
+          0.4,
+          0.85,
+        );
+        bloomPass.threshold = 0;
+        bloomPass.strength = 1.8;
+        bloomPass.radius = 0.8;
+
+        composer = new EffectComposer(renderer);
+        composer.addPass(renderScene);
+        composer.addPass(bloomPass);
+
+        const particleTexture = createParticleTexture();
+
+        // --- A. 背景星空 ---
+        const starGeo = new THREE.BufferGeometry();
+        const starPos = [];
+        for (let i = 0; i < CONFIG.starCount; i++) {
+          const r = 1000 + Math.random() * 2000;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          starPos.push(
+            r * Math.sin(phi) * Math.cos(theta),
+            r * Math.sin(phi) * Math.sin(theta),
+            r * Math.cos(phi),
+          );
+        }
+        starGeo.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(starPos, 3),
+        );
+        starSystem = new THREE.Points(
+          starGeo,
+          new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 2,
+            transparent: true,
+            opacity: 0.8,
+          }),
+        );
+        scene.add(starSystem);
+
+        // 预计算所有形状的点云
+        generateAllShapes();
+
+        // --- B. 核心星球 ---
+        const planetGeo = new THREE.BufferGeometry();
+        const planetPos = [];
+        const planetColors = [];
+        const planetBasePos = [];
+        const planetRatios = [];
+
+        // 初始使用 SPHERE 数据
+        const initialData = SHAPES.SPHERE;
+
+        for (let i = 0; i < CONFIG.particleCount; i++) {
+          // 如果生成的点不够，就循环使用，或者随机
+          const p = initialData[i % initialData.length];
+          const x = p.x;
+          const y = p.y;
+          const z = p.z;
+
+          planetPos.push(x, y, z);
+          planetBasePos.push(x, y, z); // 存储当前形状的目标位置
+
+          // 颜色比例逻辑需要保留
+          const dist = Math.sqrt(x * x + y * y + z * z);
+          let ratio = 0;
+          // 简单根据距离归一化
+          let nDist = dist / 100;
+          if (nDist > 1) nDist = 1;
+          ratio = nDist;
+
+          planetRatios.push(ratio);
+          planetColors.push(1, 1, 1);
+        }
+
+        planetGeo.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(planetPos, 3),
+        );
+        planetGeo.setAttribute(
+          "color",
+          new THREE.Float32BufferAttribute(planetColors, 3),
+        );
+        // targetPos 存储目标形状的位置
+        // currentBasePos 存储当前的基础位置 (用于呼吸动画)
+        planetGeo.userData = {
+          targetPos: [...planetBasePos],
+          currentBasePos: [...planetBasePos],
+          ratios: planetRatios,
+        };
+
+        const planetMat = new THREE.PointsMaterial({
+          size: 2.5,
+          map: particleTexture,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+
+        planetSystem = new THREE.Points(planetGeo, planetMat);
+        scene.add(planetSystem);
+
+        // --- C. 星环 ---
+        const createRing = (rIn, rOut, count, tilt) => {
+          const geo = new THREE.BufferGeometry();
+          const pos = [];
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const r = THREE.MathUtils.lerp(rIn, rOut, Math.random());
+            pos.push(
+              r * Math.cos(angle),
+              (Math.random() - 0.5) * 2,
+              r * Math.sin(angle),
+            );
+          }
+          geo.setAttribute(
+            "position",
+            new THREE.Float32BufferAttribute(pos, 3),
+          );
+          const sys = new THREE.Points(
+            geo,
+            new THREE.PointsMaterial({
+              color: 0xffffff, // 动画中更新
+              size: 2,
+              map: particleTexture,
+              transparent: true,
+              opacity: 0.5,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            }),
+          );
+          sys.rotation.x = tilt.x;
+          sys.rotation.z = tilt.z;
+          return sys;
+        };
+
+        ringSystem1 = createRing(90, 140, 3000, {
+          x: Math.PI / 2.5,
+          z: Math.PI / 6,
+        });
+        ringSystem2 = createRing(110, 180, 4000, {
+          x: -Math.PI / 3,
+          z: -Math.PI / 8,
+        });
+        scene.add(ringSystem1);
+        scene.add(ringSystem2);
+
+        window.addEventListener("resize", onWindowResize);
+      }
+
+      function generateAllShapes() {
+        const count = CONFIG.particleCount;
+
+        // 1. Sphere
+        SHAPES.SPHERE = [];
+        for (let i = 0; i < count; i++) {
+          const u = Math.random();
+          const v = Math.random();
+          const theta = 2 * Math.PI * u;
+          const phi = Math.acos(2 * v - 1);
+          let r = 60;
+          if (Math.random() > 0.9) r += Math.random() * 40;
+          const x = r * Math.sin(phi) * Math.cos(theta);
+          const y = r * Math.sin(phi) * Math.sin(theta);
+          const z = r * Math.cos(phi);
+          SHAPES.SPHERE.push({x, y, z});
+        }
+
+        // 2. Heart
+        SHAPES.HEART = [];
+        for (let i = 0; i < count; i++) {
+          // 3D Heart Formula
+          // x = 16sin^3(t)
+          // y = 13cos(t) - 5cos(2t) - 2cos(3t) - cos(4t)
+          // z is just depth
+          // 这种公式生成的只有线条，我们需要体积。
+          // 使用随机点在一个心形包围盒内，然后剔除不在心形内的点
+          let x, y, z;
+          let iter = 0;
+          while (true) {
+            x = (Math.random() - 0.5) * 4; // range -2 ~ 2
+            y = (Math.random() - 0.5) * 4;
+            z = (Math.random() - 0.5) * 4;
+            // 简化的心形判定
+            // (x^2 + 9/4y^2 + z^2 - 1)^3 - x^2z^3 - 9/80y^2z^3 <= 0
+            // 为了方便，我们用参数方程生成表面，然后加随机扰动
+            if (iter > 100) break; // prevent infinite loop
+
+            // 重新使用参数方程生成表面分布，更均匀
+            const phi = Math.random() * Math.PI * 2;
+            const theta = Math.random() * Math.PI; // 0 to PI
+
+            // 3D Heart surface approx
+            // x = r * sin(theta) * cos(phi)
+            // ... this is sphere.
+
+            // Let's stick to the classic parametric
+            // x = 16 * sin^3(t)
+            // y = 13*cos(t) - 5*cos(2*t) - ...
+            // This is 2D.
+
+            // Use a volume rejection sampling for (x^2 + 9/4y^2 + z^2 - 1)^3 - x^2z^3 - 9/80y^2z^3 < 0
+            // Scale factor
+            const s = 40;
+            x = (Math.random() - 0.5) * 3 * s;
+            y = (Math.random() - 0.5) * 3 * s;
+            z = (Math.random() - 0.5) * 3 * s;
+
+            const xx = x / s;
+            const yy = y / s;
+            const zz = z / s;
+
+            const a = xx * xx + (9 / 4) * yy * yy + zz * zz - 1;
+            if (
+              a * a * a -
+                xx * xx * zz * zz * zz -
+                (9 / 80) * yy * yy * zz * zz * zz <
+              0
+            ) {
+              SHAPES.HEART.push({x, y: y + 20, z}); // y+20 to center it visually
+              break;
+            }
+            iter++;
+          }
+          if (SHAPES.HEART.length < i + 1) {
+            // Fallback if rejection fails often
+            SHAPES.HEART.push({x: 0, y: 0, z: 0});
+          }
+        }
+
+        // 3. Text Shapes (Horse, Melb)
+        SHAPES.HORSE = generateTextPoints("马", count, 180);
+        SHAPES.MELB = generateTextPoints("MELB", count, 120);
+      }
+
+      function generateTextPoints(text, count, fontSize) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1024;
+        canvas.height = 1024;
+        const ctx = canvas.getContext("2d");
+        ctx.font = `bold ${fontSize}px "Microsoft YaHei", sans-serif`;
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        const validPoints = [];
+
+        // 采样步长，太小太慢
+        const step = 4;
+        for (let y = 0; y < canvas.height; y += step) {
+          for (let x = 0; x < canvas.width; x += step) {
+            const index = (y * canvas.width + x) * 4;
+            if (data[index] > 128) {
+              // Alpha or Red channel
+              // Map to 3D space
+              // x -> x, y -> -y (canvas y is down), z -> random depth
+              validPoints.push({
+                x: (x - canvas.width / 2) * 0.5,
+                y: -(y - canvas.height / 2) * 0.5,
+                z: (Math.random() - 0.5) * 40, // Add thickness
+              });
+            }
+          }
+        }
+
+        const result = [];
+        if (validPoints.length === 0) return result;
+
+        for (let i = 0; i < count; i++) {
+          const p = validPoints[Math.floor(Math.random() * validPoints.length)];
+          // Add some jitter
+          result.push({
+            x: p.x + (Math.random() - 0.5) * 2,
+            y: p.y + (Math.random() - 0.5) * 2,
+            z: p.z + (Math.random() - 0.5) * 2,
+          });
+        }
+        return result;
+      }
+
+      function createParticleTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 32;
+        canvas.height = 32;
+        const ctx = canvas.getContext("2d");
+        const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        g.addColorStop(0, "rgba(255,255,255,1)");
+        g.addColorStop(0.4, "rgba(255,255,255,0.5)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 32, 32);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      // ==========================================
+      // 4. 动画逻辑
+      // ==========================================
+      function animate() {
+        requestAnimationFrame(animate);
+        time += 0.01;
+
+        updateCameraAndInteraction();
+        updateColors();
+
+        // 粒子动态更新
+        if (planetSystem) {
+          const positions = planetSystem.geometry.attributes.position.array;
+          const targetPos = planetSystem.geometry.userData.targetPos;
+          const currentBasePos = planetSystem.geometry.userData.currentBasePos;
+
+          // 平滑过渡到目标形状
+          // 这里的 currentBasePos 存储的是粒子在"理想静止状态"下的位置
+          // 我们每一帧都让 currentBasePos 向 targetPos 靠近
+          const morphSpeed = 0.05;
+          for (let i = 0; i < targetPos.length; i++) {
+            currentBasePos[i] +=
+              (targetPos[i] - currentBasePos[i]) * morphSpeed;
+          }
+
+          // 双手爆炸因子 (使用平滑后的值)
+          const explosion = state.smoothHandDistance;
+          // 引力强度
+          const gravityStr = state.gravityStrength;
+          // 转换引力点到局部坐标 (简单处理：假设引力点在世界坐标)
+          const gPoint = state.gravityPoint;
+
+          // 优化循环计算
+          const timeWave = Math.sin(time * 2);
+          const posCount = positions.length;
+
+          for (let i = 0; i < posCount; i += 3) {
+            const bx = currentBasePos[i];
+            const by = currentBasePos[i + 1];
+            const bz = currentBasePos[i + 2];
+
+            // 1. 基础呼吸 + 爆炸
+            // 简化 dist 计算 (Approx)
+            // const dist = Math.sqrt(bx * bx + by * by + bz * bz);
+            // 优化：仅在需要高精度时计算 sqrt，这里可以用简单的距离估算或者预计算
+            // 既然 bx,by,bz 是 currentBasePos，它是相对稳定的，我们可以只计算一次 length
+            // 但为了 morphing 效果，每帧都在变。
+            // 优化：减少 Math.sqrt 调用?
+            // 其实 10000 次 sqrt 在现代 JS 引擎下很快，瓶颈可能在对象创建或内存访问。
+            // 保持 sqrt 但把 sin(time) 提出来。
+
+            const distSq = bx * bx + by * by + bz * bz;
+            const dist = Math.sqrt(distSq);
+
+            // const wave = Math.sin(time * 2 + dist * 0.1) * 2;
+            // 优化：
+            const wave = (timeWave + Math.sin(dist * 0.1)) * 2; // 简化波形叠加，稍微有些不同但更快
+
+            // 爆炸方向
+            const invDist = 1 / (dist || 1);
+            let dirX = bx * invDist;
+            let dirY = by * invDist;
+            let dirZ = bz * invDist;
+
+            const offset = wave + explosion * 100;
+            let currX = bx + dirX * offset;
+            let currY = by + dirY * offset;
+            let currZ = bz + dirZ * offset;
+
+            // 2. 引力场吸引
+            if (gravityStr > 0.01) {
+              // 简单的线性插值吸引
+              const dx = gPoint.x - currX;
+              const dy = gPoint.y - currY;
+              const dz = gPoint.z - currZ;
+
+              // 吸引力随距离衰减，但这里做成强力场效果
+              // 混合因子
+              const lerpFactor = gravityStr * 0.1;
+
+              // 加上一点随机扰动，模拟被吸入的混乱感
+              currX += dx * lerpFactor + (Math.random() - 0.5) * 2;
+              currY += dy * lerpFactor + (Math.random() - 0.5) * 2;
+              currZ += dz * lerpFactor + (Math.random() - 0.5) * 2;
+            }
+
+            positions[i] = currX;
+            positions[i + 1] = currY;
+            positions[i + 2] = currZ;
+          }
+          planetSystem.geometry.attributes.position.needsUpdate = true;
+          planetSystem.rotation.y = time * 0.05;
+        }
+
+        // 背景旋转
+        if (starSystem) starSystem.rotation.y = time * 0.005;
+        if (ringSystem1) ringSystem1.rotation.z -= 0.002;
+        if (ringSystem2) ringSystem2.rotation.z += 0.003;
+
+        composer.render();
+      }
+
+      function updateColors() {
+        // 平滑过渡颜色
+        const targetTheme = THEMES[CONFIG.themeIndex];
+        const lerpFactor = 0.05;
+
+        const cCore = new THREE.Color(targetTheme.colors.core);
+        const cMid = new THREE.Color(targetTheme.colors.mid);
+        const cOuter = new THREE.Color(targetTheme.colors.outer);
+
+        // 更新星环颜色
+        if (ringSystem1) ringSystem1.material.color.lerp(cOuter, lerpFactor);
+        if (ringSystem2) ringSystem2.material.color.lerp(cMid, lerpFactor);
+
+        // 更新粒子颜色
+        if (planetSystem) {
+          const colors = planetSystem.geometry.attributes.color.array;
+          const ratios = planetSystem.geometry.userData.ratios;
+
+          // 预计算当前帧的混合色 (优化性能，不必对每个粒子都 lerp target)
+          // 这里我们简化：直接在循环里混合三种基色
+
+          const tempColor = new THREE.Color();
+
+          for (
+            let i = 0;
+            i < planetSystem.geometry.attributes.position.count;
+            i++
+          ) {
+            const r = ratios[i]; // 0~1
+
+            if (r < 0.5) {
+              // Core -> Mid
+              const t = r * 2;
+              tempColor.copy(cCore).lerp(cMid, t);
+            } else {
+              // Mid -> Outer
+              const t = (r - 0.5) * 2;
+              tempColor.copy(cMid).lerp(cOuter, t);
+            }
+
+            // 赋值
+            colors[i * 3] = tempColor.r;
+            colors[i * 3 + 1] = tempColor.g;
+            colors[i * 3 + 2] = tempColor.b;
+          }
+          planetSystem.geometry.attributes.color.needsUpdate = true;
+        }
+      }
+
+      function changeShape(shapeName) {
+        if (CONFIG.currentShape === shapeName) return;
+        CONFIG.currentShape = shapeName;
+
+        const targetData = SHAPES[shapeName];
+        if (!targetData) return;
+
+        const targetPos = planetSystem.geometry.userData.targetPos;
+
+        for (let i = 0; i < targetPos.length; i += 3) {
+          // 从 SHAPES 中取数据，循环取
+          const idx = (i / 3) % targetData.length;
+          const p = targetData[idx];
+          targetPos[i] = p.x;
+          targetPos[i + 1] = p.y;
+          targetPos[i + 2] = p.z;
+        }
+
+        soundManager.playEffect("switch");
+        statusEl.innerText = `🌟 形状切换: ${shapeName}`;
+        statusEl.style.color = "#ffffff";
+      }
+
+      function updateCameraAndInteraction() {
+        // 旋转
+        if (Math.abs(state.handRotation) > 0.1) {
+          state.phi += state.handRotation * 0.05;
+        } else {
+          state.phi -= 0.002;
+        }
+
+        // 缩放
+        state.radius += (state.targetRadius - state.radius) * 0.05;
+        if (state.radius < CONFIG.minDistance)
+          state.radius = CONFIG.minDistance;
+
+        camera.position.x =
+          state.radius * Math.sin(state.theta) * Math.sin(state.phi);
+        camera.position.y = state.radius * Math.cos(state.theta);
+        camera.position.z =
+          state.radius * Math.sin(state.theta) * Math.cos(state.phi);
+        camera.lookAt(0, 0, 0);
+
+        // 平滑双手距离
+        if (state.handDistance > 0) {
+          state.smoothHandDistance +=
+            (state.handDistance - state.smoothHandDistance) * 0.1;
+        } else {
+          state.smoothHandDistance += (0 - state.smoothHandDistance) * 0.05;
+        }
+
+        // 音效
+        if (state.smoothHandDistance > 0.01)
+          soundManager.updateDrone(state.smoothHandDistance);
+
+        // 引力场平滑开启
+        if (state.isGravityActive) {
+          state.gravityStrength += (1.0 - state.gravityStrength) * 0.1;
+        } else {
+          state.gravityStrength += (0.0 - state.gravityStrength) * 0.1;
+        }
+        soundManager.setGravitySound(state.gravityStrength > 0.1);
+      }
+
+      // ==========================================
+      // 5. 手势识别核心
+      // ==========================================
+      function initMediaPipe() {
+        const videoElement = document.getElementById("input-video");
+        const previewCanvas = document.getElementById("webcam-preview");
+        const ctx = previewCanvas.getContext("2d");
+
+        const hands = new window.Hands({
+          locateFile: (file) =>
+            `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+        });
+
+        hands.setOptions({
+          maxNumHands: 2,
+          modelComplexity: 0, // 0 = Lite (Faster), 1 = Full
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5,
+        });
+
+        hands.onResults((results) => {
+          ctx.save();
+          ctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+          ctx.drawImage(
+            results.image,
+            0,
+            0,
+            previewCanvas.width,
+            previewCanvas.height,
+          );
+
+          if (results.multiHandLandmarks) {
+            for (const landmarks of results.multiHandLandmarks) {
+              drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {
+                color: "#00FF00",
+                lineWidth: 2,
+              });
+              drawLandmarks(ctx, landmarks, {
+                color: "#FF0000",
+                lineWidth: 1,
+                radius: 2,
+              });
+            }
+          }
+          ctx.restore();
+
+          processGestures(results.multiHandLandmarks);
+        });
+
+        // 节流控制 + 防卡顿 (Concurrency Control)
+        let lastTime = 0;
+        const throttleInterval = 50; // ~20fps
+        let isProcessing = false; // 关键：防止上一帧还在处理时堆积请求
+
+        const cameraUtils = new window.Camera(videoElement, {
+          onFrame: async () => {
+            const now = Date.now();
+            // 1. 节流: 还没到时间就跳过
+            if (now - lastTime < throttleInterval) return;
+
+            // 2. 防阻塞: 如果上一帧 AI 还在算，就直接跳过这一帧，绝对不等待!
+            if (isProcessing) return;
+
+            lastTime = now;
+            isProcessing = true;
+
+            try {
+              await hands.send({image: videoElement});
+            } catch (e) {
+              console.error("MediaPipe Error:", e);
+            } finally {
+              isProcessing = false;
+            }
+          },
+          width: 640,
+          height: 480,
+        });
+
+        cameraUtils.start().then(() => {
+          document.getElementById("loading").style.display = "none";
+        });
+      }
+
+      function processGestures(landmarksArray) {
+        const now = Date.now();
+
+        if (!landmarksArray || landmarksArray.length === 0) {
+          state.handRotation = 0;
+          state.isGravityActive = false;
+          statusEl.innerText = "未检测到信号";
+          return;
+        }
+
+        // === 双手模式 ===
+        if (landmarksArray.length === 2) {
+          state.isGravityActive = false;
+          state.lastHandCount = 2;
+
+          const hand1 = landmarksArray[0][9];
+          const hand2 = landmarksArray[1][9];
+          const dx = hand1.x - hand2.x;
+          const dy = hand1.y - hand2.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          // 映射距离到交互效果 (0.15 ~ 0.8)
+          let normalizedDist = (dist - 0.15) * 2;
+          if (normalizedDist < 0) normalizedDist = 0;
+          if (normalizedDist > 1) normalizedDist = 1;
+
+          state.handDistance = normalizedDist;
+
+          // 合十判定 (放宽阈值到 0.2, 且防止抖动)
+          if (dist < 0.2) {
+            statusEl.innerText = "👐 双手合十: 时空震荡!";
+            statusEl.style.color = "#ffaa00";
+            // 只有在第一次达到阈值时触发
+            if (!state.isClapped) {
+              soundManager.playEffect("clap");
+              state.isClapped = true;
+
+              // 产生一次视觉冲击
+              state.smoothHandDistance = 1.0;
+            }
+          } else {
+            state.isClapped = false;
+            statusEl.innerText = `👐 双手协同: 能量 ${(state.smoothHandDistance * 100).toFixed(0)}%`;
+            statusEl.style.color = "#0088ff";
+          }
+          return;
+        }
+
+        // === 丢失双手但可能有合十 (MediaPipe 2->1 Bug fix) ===
+        // 如果上一帧是2只手，且距离很近，突然变成1只手，大概率是合十了
+        if (state.lastHandCount === 2 && landmarksArray.length === 1) {
+          // 如果之前的距离已经很近了 (< 0.25)，我们认为这是合十动作造成的识别丢失
+          // 注意：这里我们无法直接获取 dist，只能用上一帧的 handDistance 推断
+          // handDistance = 0 对应 dist = 0.15
+          // 所以只要 handDistance 很小，就认为是合十
+          if (state.handDistance < 0.1) {
+            statusEl.innerText = "👐 双手合十 (融合): 时空震荡!";
+            statusEl.style.color = "#ffaa00";
+            if (!state.isClapped) {
+              soundManager.playEffect("clap");
+              state.isClapped = true;
+              state.smoothHandDistance = 1.0;
+            }
+            state.lastHandCount = 1;
+            return; // 保持双手模式的状态，不进入单手逻辑
+          }
+        }
+
+        state.lastHandCount = landmarksArray.length;
+        state.handDistance = 0; // 重置距离目标，让其平滑归零
+
+        // === 单手模式 ===
+        const landmarks = landmarksArray[0];
+
+        // 1. 旋转
+        const wrist = landmarks[0];
+        const middleBase = landmarks[9];
+        state.handRotation = (middleBase.x - wrist.x) * -5.0;
+
+        // 2. 手势分类检测
+        const gesture = detectGesture(landmarks);
+
+        // 🤟 爱心手势 (ILY)
+        const isILY =
+          thumbExt && indexExt && !middleExt && !ringExt && pinkyExt;
+
+        // 👍 赞 (Thumb Up)
+        const isThumbUp =
+          thumbExt && !indexExt && !middleExt && !ringExt && !pinkyExt;
+
+        // 👌 OK
+        const isOK = !thumbExt && !indexExt && middleExt && ringExt && pinkyExt; // 简化版OK: 拇指食指捏合(算不伸直)，其他伸直
+
+        if (gesture === "VICTORY") {
+          // 切换主题
+          if (now - state.lastThemeSwitchTime > 1500) {
+            CONFIG.themeIndex = (CONFIG.themeIndex + 1) % THEMES.length;
+            state.lastThemeSwitchTime = now;
+            soundManager.playEffect("switch");
+            const theme = THEMES[CONFIG.themeIndex];
+            titleEl.innerText = theme.name;
+            document.body.className = theme.class;
+          }
+          statusEl.innerText = `✌️ 胜利手势: 切换主题 -> ${THEMES[CONFIG.themeIndex].name}`;
+          statusEl.style.color = "#ffff00";
+          state.isGravityActive = false;
+        } else if (isILY) {
+          // 切换到爱心 + 情人节主题
+          changeShape("HEART");
+          // 强制切到情人节主题
+          CONFIG.themeIndex = 1; // 假设1是情人节
+          const theme = THEMES[1];
+          titleEl.innerText = theme.name;
+          document.body.className = theme.class;
+          statusEl.innerText = "🤟 爱意满满: 情人节限定模式";
+          statusEl.style.color = "#ff66aa";
+        } else if (isThumbUp) {
+          // 切换到马 + 新年主题
+          changeShape("HORSE");
+          CONFIG.themeIndex = 3; // 假设3是CNY
+          const theme = THEMES[3];
+          titleEl.innerText = theme.name;
+          document.body.className = theme.class;
+          statusEl.innerText = "👍 龙马精神: 2026 马年限定";
+          statusEl.style.color = "#ffaa00";
+        } else if (isOK) {
+          // 切换到 MELB + 墨尔本主题
+          changeShape("MELB");
+          CONFIG.themeIndex = 2; // 假设2是墨尔本
+          const theme = THEMES[2];
+          titleEl.innerText = theme.name;
+          document.body.className = theme.class;
+          statusEl.innerText = "👌 墨尔本风情: 咖啡与艺术";
+          statusEl.style.color = "#ccaa88";
+        } else if (gesture === "POINTING") {
+          // 引力指引
+          state.isGravityActive = true;
+
+          // 计算指尖在 3D 空间的位置 (近似)
+          // MediaPipe x: 0(left) -> 1(right), y: 0(top) -> 1(bottom)
+          // WebGL x: -1 -> 1, y: 1 -> -1
+          const indexTip = landmarks[8];
+
+          // 将屏幕 2D 坐标映射到相机前方的平面
+          const vec = new THREE.Vector3();
+          vec.set(indexTip.x * 2 - 1, -(indexTip.y * 2) + 1, 0.5);
+          vec.unproject(camera);
+          vec.sub(camera.position).normalize();
+
+          // 距离相机一定距离
+          const distance = 200;
+          state.gravityPoint
+            .copy(camera.position)
+            .add(vec.multiplyScalar(distance));
+
+          statusEl.innerText = "☝️ 食指指引: 引力奇点生成中...";
+          statusEl.style.color = "#ff00ff";
+        } else if (gesture === "FIST") {
+          state.isGravityActive = false;
+          state.targetRadius += 10;
+          statusEl.innerText = "✊ 握拳: 极速远离";
+          statusEl.style.color = "#ff4444";
+        } else if (gesture === "OPEN") {
+          state.isGravityActive = false;
+          state.targetRadius -= 10;
+          if (state.targetRadius < CONFIG.minDistance)
+            state.targetRadius = CONFIG.minDistance;
+          statusEl.innerText = "✋ 张开: 抵近观察";
+          statusEl.style.color = "#44ff44";
+        } else {
+          state.isGravityActive = false;
+          statusEl.innerText = "👋 旋转控制中";
+          statusEl.style.color = "#00ffcc";
+        }
+      }
+
+      function detectGesture(lm) {
+        const tips = [8, 12, 16, 20, 4]; // Add thumb tip
+        const mcps = [5, 9, 13, 17, 2]; // Add thumb 'mcp' (using CMC/MCP for thumb is tricky, use 2)
+        const wrist = lm[0];
+
+        // 判断手指伸直/弯曲
+        const isExtended = (idx) => {
+          const dTip = distSq(lm[tips[idx]], wrist);
+          const dMcp = distSq(lm[mcps[idx]], wrist);
+          // Thumb logic is different: check if tip is far from palm center (approx by index MCP)
+          if (idx === 4) {
+            const dThumbTip = distSq(lm[4], lm[17]); // dist to pinky base (farther = open)
+            const dThumbBase = distSq(lm[2], lm[17]);
+            return dThumbTip > dThumbBase; // simple heuristic
+          }
+          return dTip > dMcp * 1.5;
+        };
+
+        const indexExt = isExtended(0);
+        const middleExt = isExtended(1);
+        const ringExt = isExtended(2);
+        const pinkyExt = isExtended(3);
+        const thumbExt = isExtended(4);
+
+        // 🤟 胜利
+        if (indexExt && middleExt && !ringExt && !pinkyExt) return "VICTORY";
+
+        // 🤟 ILY
+        if (thumbExt && indexExt && !middleExt && !ringExt && pinkyExt)
+          return "ILY";
+
+        // 👍 Thumb Up
+        if (thumbExt && !indexExt && !middleExt && !ringExt && !pinkyExt)
+          return "THUMB_UP";
+
+        // 👌 OK (Thumb & Index close, others open)
+        // Simplified check: Thumb & Index not extended (pinching), others extended
+        // This is tricky with simple heuristics, let's just check if thumb and index are NOT extended, and others ARE
+        if (!indexExt && middleExt && ringExt && pinkyExt) return "OK";
+
+        // ☝️ Pointing
+        if (indexExt && !middleExt && !ringExt && !pinkyExt) return "POINTING";
+
+        // ✊ Fist
+        if (!indexExt && !middleExt && !ringExt && !pinkyExt && !thumbExt)
+          return "FIST";
+
+        // ✋ Open
+        if (indexExt && middleExt && ringExt && pinkyExt) return "OPEN";
+
+        return "OTHER";
+      }
+
+      const distSq = (p1, p2) => (p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2;
+
+      // ==========================================
+      // 启动流程
+      // ==========================================
+      document
+        .getElementById("start-overlay")
+        .addEventListener("click", async function () {
+          this.style.opacity = 0;
+          setTimeout(() => this.remove(), 500);
+
+          await soundManager.init();
+          initThree();
+          animate();
+          initMediaPipe();
+        });
+    </script>
+  </body>
+</html>
